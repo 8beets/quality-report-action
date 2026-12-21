@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -33,10 +34,15 @@ jobs:
           mv dist "$RUNNER_TEMP/compiled"
           npm run build
           test -z "$(git status --porcelain -- dist)"
+      - name: Compare shipped JavaScript with the merge base
+        if: github.event_name == 'pull_request'
+        run: git -c core.quotePath=false diff --no-color HEAD^1 HEAD -- dist/ > changes.diff
       - name: Report coverage and complexity
         uses: $/
         with:
           coverage: lcov.info
+          diff: ${{ github.event_name == 'pull_request' && 'changes.diff' || '' }}
+          min-added-lines: ${{ github.event_name == 'pull_request' && '80' || '' }}
           complexity: complexity.json
           complexity-threshold: '20'
       - name: Save reports for the publisher

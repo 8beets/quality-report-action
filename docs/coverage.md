@@ -4,7 +4,7 @@
 
 ### Project
 
-| Metric | Current | Base | Change | Minimum |
+| Metric | Current | Base | Change | Limit |
 | --- | ---: | ---: | ---: | ---: |
 | lines | 91% | 90% | +1 pp | 90% |
 | functions | 80% | 90% | -10 pp | — |
