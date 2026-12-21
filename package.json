@@ -11,7 +11,7 @@
     "complexity": "oxlint -A all -W complexity -f json src > complexity.json"
   },
   "devDependencies": {
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "oxlint": "1.98.0",
     "typescript": "7.1.2"
   }
