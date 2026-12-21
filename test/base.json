@@ -1,0 +1,8 @@
+{
+  "total": {
+    "lines": { "covered": 90, "total": 100 },
+    "functions": { "covered": 9, "total": 10 },
+    "branches": { "covered": 12, "total": 20 },
+    "statements": { "covered": 9, "total": 10 }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "quality-report-action",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test",
+    "lint": "oxlint --deny-warnings src test"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "oxlint": "1.98.0",
+    "typescript": "7.1.2"
+  }
+}

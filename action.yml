@@ -1,0 +1,76 @@
+name: Code Quality Report
+description: Compare test coverage and quality reports in a job summary, pull request artifact or sticky comment.
+author: 8beets
+branding:
+  icon: bar-chart-2
+  color: green
+inputs:
+  markdown:
+    description: Pre-rendered Markdown from an earlier job, instead of report paths
+  values:
+    description: JSON object of literal replacements for double-brace placeholders in markdown
+  coverage:
+    description: Istanbul summary JSON, LCOV or Kover XML
+  base-coverage:
+    description: Coverage report from the base revision
+  min-lines:
+    description: Minimum line coverage percentage
+  min-functions:
+    description: Minimum function coverage percentage
+  min-branches:
+    description: Minimum branch coverage percentage
+  min-statements:
+    description: Minimum statement coverage percentage
+  health:
+    description: Code health JSON with a numeric score
+  base-health:
+    description: Base code health JSON
+  complexity:
+    description: Kimün cycom or Oxlint JSON
+  complexity-threshold:
+    description: Maximum permitted complexity
+    default: "15"
+  architecture:
+    description: Dependency Cruiser JSON
+  knip:
+    description: Knip JSON
+  playwright:
+    description: Playwright JSON
+  bundle:
+    description: Bundle JSON with a bytes field
+  base-bundle:
+    description: Base bundle JSON
+  detekt:
+    description: Detekt Checkstyle XML
+  konsist:
+    description: Konsist JUnit XML
+  components:
+    description: JSON array of named components with report paths and optional thresholds
+  fail-on-regression:
+    description: Flag coverage decreases against the supplied base
+    default: "false"
+  blocking:
+    description: Fail the step on quality violations
+    default: "false"
+  artifact:
+    description: Publish a named pull request artifact
+    default: "false"
+  comment:
+    description: Maintain a sticky pull request comment
+    default: "false"
+  title:
+    description: Report and artifact name
+    default: Code Quality
+  token:
+    description: GitHub token for optional publishing
+    default: ${{ github.token }}
+outputs:
+  passed:
+    description: Whether all quality checks passed
+  violations:
+    description: Number of quality violations
+  artifact-url:
+    description: Published pull request artifact URL
+runs:
+  using: node24
+  main: dist/index.js
