@@ -86,6 +86,7 @@ function coverage(raw: string, prefix: string) {
       const key = new Map([
         ["LINE", "lines"],
         ["METHOD", "functions"],
+        ["INSTRUCTION", "instructions"],
         ["BRANCH", "branches"],
       ]).get(type);
       if (key)
@@ -126,7 +127,7 @@ export function coverageChecks(c: Component, regression: boolean): Check[] {
   const base = readCoverage(c, "base-coverage");
   const tolerance = c.limit("regression-tolerance", 100) ?? 0;
   const checks: Check[] = [];
-  for (const metric of metrics) {
+  for (const metric of [...metrics, "instructions"]) {
     const v = current[metric],
       b = base[metric],
       min = c.limit("min-" + metric, 100);
@@ -173,7 +174,7 @@ function metricCheck(
 ): Check {
   return {
     metric,
-    value: v.pct + "%",
+    value: v.pct + "% (" + v.covered + "/" + v.total + ")",
     failed:
       v.covered * 100 < v.total * (min ?? 0) ||
       Boolean(regression && b && decreased(v, b, tolerance)),

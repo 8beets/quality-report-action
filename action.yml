@@ -87,6 +87,9 @@ inputs:
   fail-on-regression:
     description: Flag coverage decreases against the supplied base
     default: "false"
+  advisory-findings:
+    description: Display static analysis and test findings without counting them as violations
+    default: "false"
   blocking:
     description: Fail the step on quality violations
     default: "false"
@@ -103,6 +106,8 @@ inputs:
     description: GitHub token for optional publishing
     default: ${{ github.token }}
 outputs:
+  report:
+    description: Generated Markdown for a separate publishing job
   passed:
     description: Whether all quality checks passed
   violations:

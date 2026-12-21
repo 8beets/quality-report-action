@@ -1,0 +1,25 @@
+name: Collect Kimün reports
+description: Add optional Kimün report paths to component JSON on Linux
+inputs:
+  components:
+    description: Array of quality components with a source directory in each source field
+    required: true
+  binary:
+    description: Absolute path of the installed Kimün executable
+    required: true
+  base:
+    description: Optional base checkout
+outputs:
+  components:
+    description: Components for the quality report action
+    value: ${{ steps.scan.outputs.components }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        COMPONENTS: ${{ inputs.components }}
+        KM: ${{ inputs.binary }}
+        BASE: ${{ inputs.base }}
+      run: bash "$GITHUB_ACTION_PATH/scan.sh"

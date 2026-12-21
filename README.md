@@ -224,3 +224,18 @@ Marketplace publication remains a separate step. Edit the new release on
 GitHub and confirm the Marketplace option before saving.
 
 MIT © 8beets
+
+### Separate evaluation and publication
+
+The `report` output contains the generated Markdown, including when a blocking check fails.
+Forward it through a job output to the publisher's `markdown` input. Use a read-only
+job for evaluation and a separate job without checkout for publishing. Set
+`advisory-findings: true` to show static analysis and test warnings while enforcing
+coverage, health and bundle thresholds. Leave it off to enforce all configured checks.
+
+The optional `kimun` sub-action runs an already installed Kimün binary on Linux
+with Bash, jq and timeout. Pass its absolute path as `binary`, an optional base
+checkout as `base`, and a `components` JSON array such as
+`[{"name":"Library","source":"src","coverage":"coverage/coverage-summary.json"}]`.
+Pass its `components` output to the report step in the same job. Failed scans
+are shown as unavailable. Use this helper only for advisory scans.

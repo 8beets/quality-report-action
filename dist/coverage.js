@@ -62,6 +62,7 @@ function coverage(raw, prefix) {
             const key = new Map([
                 ["LINE", "lines"],
                 ["METHOD", "functions"],
+                ["INSTRUCTION", "instructions"],
                 ["BRANCH", "branches"],
             ]).get(type);
             if (key)
@@ -106,7 +107,7 @@ export function coverageChecks(c, regression) {
     const base = readCoverage(c, "base-coverage");
     const tolerance = c.limit("regression-tolerance", 100) ?? 0;
     const checks = [];
-    for (const metric of metrics) {
+    for (const metric of [...metrics, "instructions"]) {
         const v = current[metric], b = base[metric], min = c.limit("min-" + metric, 100);
         if (!v && !b && min === undefined)
             continue;
@@ -135,7 +136,7 @@ function added(c) {
 function metricCheck(metric, v, b, min, regression, tolerance) {
     return {
         metric,
-        value: v.pct + "%",
+        value: v.pct + "% (" + v.covered + "/" + v.total + ")",
         failed: v.covered * 100 < v.total * (min ?? 0) ||
             Boolean(regression && b && decreased(v, b, tolerance)),
         base: b && b.pct + "%",

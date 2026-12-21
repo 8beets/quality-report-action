@@ -11,7 +11,13 @@ function complexity(raw, limit) {
                 if (value > limit)
                     warnings.push({
                         id: JSON.stringify([file.path, fn.name]),
-                        text: label(file.path) + " / " + label(fn.name) + " (" + value + ")",
+                        text: label(file.path) +
+                            (Number.isSafeInteger(fn.start_line) ? ":" + fn.start_line : "") +
+                            " / " +
+                            label(fn.name) +
+                            " (" +
+                            value +
+                            ")",
                     });
             }
         }
@@ -71,6 +77,9 @@ function complexities(c) {
         {
             metric: "Total complexity over " + limit,
             value: String(current.length),
+            details: c.options.advisory
+                ? current.filter((w) => !warnings.includes(w)).map((w) => w.text)
+                : undefined,
             base: String(base.length),
             delta: delta(current.length, base.length),
         },
@@ -88,7 +97,7 @@ function junit(raw) {
         return sum + number(a.failures) + number(a.errors ?? 0);
     }, 0);
 }
-function detekt(raw) {
+function detekt(raw, rules) {
     if (raw.trimStart().startsWith("<"))
         return (xmlBody(raw, "checkstyle").match(/<error\b/g) ?? []).length;
     const runs = JSON.parse(raw).runs;
@@ -96,7 +105,11 @@ function detekt(raw) {
         throw Error("Expected Detekt SARIF runs");
     let count = 0;
     for (const run of runs)
-        count += list(run.results).length;
+        for (const result of list(run.results ?? [])) {
+            count++;
+            const rule = label(result.ruleId);
+            rules?.set(rule, (rules.get(rule) ?? 0) + 1);
+        }
     return count;
 }
 function playwright(c) {
@@ -124,17 +137,25 @@ export function findings(c) {
     const o = c.options;
     if (o.architecture) {
         const d = c.json("architecture");
-        checks.push(finding(c, "architecture", "Architecture violations", list(d.summary?.violations ?? d.violations).length));
+        const items = list(d.summary?.violations ?? d.violations);
+        const check = finding(c, "architecture", "Architecture violations", items.length);
+        check.details = items.map((v) => label(typeof v === "string" ? v : JSON.stringify(v)));
+        if (Number.isSafeInteger(d.count))
+            check.value += " across " + d.count + " files";
+        checks.push(check);
     }
-    if (o.knip) {
-        const d = c.json("knip");
-        checks.push(finding(c, "knip", "Knip files and issue groups", list(d.files).length + list(d.issues).length));
-    }
+    if (o.knip)
+        checks.push(knip(c));
     if (o.playwright)
         checks.push(playwright(c));
     if (o.detekt || o["base-detekt"]) {
-        const count = detekt(c.load("detekt"));
+        const rules = new Map();
+        const count = detekt(c.load("detekt"), rules);
         const check = finding(c, "detekt", "Detekt findings", count);
+        check.details = [...rules]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5)
+            .map(([rule, n]) => rule + " × " + n);
         if (o["base-detekt"]) {
             const old = detekt(c.load("base-detekt"));
             check.base = String(old);
@@ -147,4 +168,27 @@ export function findings(c) {
     if (o.complexity || o["base-complexity"])
         checks.push(...complexities(c));
     return checks;
+}
+function knip(c) {
+    const data = c.json("knip");
+    const issues = list(data.issues);
+    const details = list(data.files ?? []).map(label);
+    for (const issue of issues) {
+        const { file, ...groups } = issue;
+        for (const [kind, items] of Object.entries(groups)) {
+            if (Array.isArray(items))
+                for (const item of items)
+                    details.push(label(kind) +
+                        " · " +
+                        label(file) +
+                        " " +
+                        (item?.name ? label(item.name) : ""));
+        }
+    }
+    if (!c.options.advisory)
+        return finding(c, "knip", "Knip files and issue groups", list(data.files ?? []).length + issues.length);
+    return {
+        ...finding(c, "knip", "Knip unused items", details.length),
+        details,
+    };
 }
