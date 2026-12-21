@@ -12,8 +12,12 @@ function measurements(c) {
         const base = "base-" + key;
         if (!c.options[key] && !c.options[base])
             continue;
-        const value = number(c.json(key)[field]);
-        const old = c.options[base] ? number(c.json(base)[field]) : undefined;
+        const measure = (path) => {
+            const raw = number(c.json(path)[field]);
+            return floor ? Math.round(raw * 10) / 10 : raw;
+        };
+        const value = measure(key);
+        const old = c.options[base] ? measure(base) : undefined;
         const limit = c.limit(threshold);
         checks.push({
             metric: key,
@@ -50,8 +54,17 @@ function component(c, regression) {
     const checks = [
         ...coverageChecks(c, regression),
         ...measurements(c),
-        ...findings(c),
+        ...findings(c).map((check) => c.options.advisory
+            ? {
+                ...check,
+                metric: (check.failed ? "⚠️ " : "") + check.metric + " (advisory)",
+                failed: false,
+            }
+            : check),
     ];
+    if (Array.isArray(c.options.unavailable))
+        for (const key of c.options.unavailable)
+            checks.push({ metric: label(key), value: "Unavailable" });
     if (!checks.length)
         throw Error("No reports configured");
     const rows = [

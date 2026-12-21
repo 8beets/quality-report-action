@@ -91,13 +91,21 @@ function evaluate() {
             body: render(markdown, JSON.parse(input("values") || "{}")),
             violations: 0,
         }
-        : report(groups.map((g) => ({ ...options(thresholds), ...g })), read, flag("fail-on-regression"));
+        : report(groups.map((g) => ({
+            ...options(thresholds),
+            ...g,
+            advisory: Number(flag("advisory-findings")),
+        })), read, flag("fail-on-regression"));
 }
 async function run() {
     const title = label(input("title") || "Code Quality");
     if (title === "." || title === "..")
         throw Error("Invalid title");
     const { body, violations } = evaluate();
+    if (env.GITHUB_OUTPUT) {
+        const delimiter = crypto.randomUUID();
+        appendFileSync(env.GITHUB_OUTPUT, "report<<" + delimiter + "\n" + body + "\n" + delimiter + "\n");
+    }
     output("passed", String(!violations));
     output("violations", String(violations));
     const summary = (text) => env.GITHUB_STEP_SUMMARY

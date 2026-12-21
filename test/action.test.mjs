@@ -207,6 +207,10 @@ test("write PR URL, outputs and summary using the local entry point", async (t) 
     Response.json({ number: 3 }),
   );
   await import("../dist/index.js");
+  assert.match(
+    readFileSync(join(root, "outputs"), "utf8"),
+    /report<<([a-f0-9-]+)\n[\s\S]+\n\1\n/,
+  );
   assert.match(readFileSync(join(root, "summary"), "utf8"), /View report/);
   assert.match(
     readFileSync(join(root, "outputs"), "utf8"),

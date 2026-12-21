@@ -237,3 +237,28 @@ test("line coverage rejects summaries, fractional counts and unavailable data", 
     /line-level/,
   );
 });
+test("advisory findings retain actionable details and coverage gates", () => {
+  const r = render(
+    {
+      coverage:
+        '<report><counter type="LINE" covered="1" missed="1"/><counter type="INSTRUCTION" covered="2" missed="1"/></report>',
+      complexity: [
+        {
+          path: "a",
+          functions: [{ name: "f", complexity: 18, start_line: 9 }],
+        },
+      ],
+      knip: { issues: [{ file: "a", exports: [{ name: "foo" }] }] },
+      detekt: { runs: [{ results: [{ ruleId: "Style" }] }] },
+    },
+    { advisory: 1, "min-lines": 80 },
+  );
+  assert.equal(r.violations, 1);
+  for (const detail of [
+    "instructions | 66.66% (2/3)",
+    "a:9 / f",
+    "exports · a foo",
+    "Style × 1",
+  ])
+    assert.ok(r.body.includes(detail), r.body);
+});
