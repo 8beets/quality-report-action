@@ -9,6 +9,44 @@ inputs:
     description: Pre-rendered Markdown from an earlier job, instead of report paths
   values:
     description: JSON object of literal replacements for double-brace placeholders in markdown
+  coverage-path:
+    description: Relative directory for weighted Istanbul file totals and patch filtering
+  regression-metrics:
+    description: Comma-separated coverage metrics to compare when fail-on-regression is enabled
+  diff:
+    description: Git unified diff for added-line coverage
+  line-coverage:
+    description: Istanbul coverage-final JSON, LCOV or Kover XML with line hits
+  source-root:
+    description: Repository-relative Kotlin source directory for Kover
+  base-complexity:
+    description: Baseline complexity report for new findings
+  base-detekt:
+    description: Baseline Detekt Checkstyle XML or SARIF
+  min-added-lines:
+    description: Minimum percentage of executable added lines covered
+  regression-tolerance:
+    description: Allowed coverage loss in percentage points when regression checks are enabled
+  min-health:
+    description: Minimum code health score in the input scale
+  max-bundle-bytes:
+    description: Maximum bundle size in bytes
+  max-bundle-growth:
+    description: Maximum byte increase from the baseline bundle
+  max-flaky:
+    description: Maximum flaky Playwright tests
+  max-architecture:
+    description: Maximum architecture violations
+  max-knip:
+    description: Maximum Knip files and issue groups
+  max-complexity:
+    description: Maximum over-limit functions, counting only new findings with a baseline
+  max-detekt:
+    description: Maximum Detekt findings
+  max-konsist:
+    description: Maximum Konsist test failures
+  detail-limit:
+    description: Maximum details per check, from 0 to 100
   coverage:
     description: Istanbul summary JSON, LCOV or Kover XML
   base-coverage:
@@ -41,7 +79,7 @@ inputs:
   base-bundle:
     description: Base bundle JSON
   detekt:
-    description: Detekt Checkstyle XML
+    description: Detekt Checkstyle XML or SARIF
   konsist:
     description: Konsist JUnit XML
   components:
