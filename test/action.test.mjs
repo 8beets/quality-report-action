@@ -160,3 +160,86 @@ test("publish on same-repo PRs only and update only the bot comment", async (t) 
   );
   assert.match(calls.at(-1)[0], /comments\/2$/);
 });
+test("component overrides take precedence over shared limits", () => {
+  const inputs = {
+    "MIN-LINES": "99",
+    COMPONENTS: JSON.stringify([
+      { coverage: "test/coverage.json", "min-lines": 90 },
+    ]),
+  };
+  assert.match(run(inputs).stdout, /All checks passed/);
+  assert.equal(run({ ...inputs, COVERAGE: "test/coverage.json" }).status, 1);
+  assert.equal(run({ MARKDOWN: "custom", "MIN-LINES": "1" }).status, 1);
+  assert.equal(run({ MARKDOWN: "custom", TITLE: ".." }).status, 1);
+  assert.equal(run({ MARKDOWN: "custom", BLOCKING: "yes" }).status, 1);
+  assert.equal(run({ MARKDOWN: "custom", VALUES: "{" }).status, 1);
+});
+test("write PR URL, outputs and summary using the local entry point", async (t) => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = mkdtempSync(join(tmpdir(), "quality-test-"));
+  const repo = "example/tools";
+  const pr = {
+    number: 4,
+    head: { sha: "123", repo: { full_name: repo } },
+    html_url: "https://example.org/pull/4",
+  };
+  const event = join(root, "event");
+  writeFileSync(event, JSON.stringify({ pull_request: pr }));
+  const old = process.env;
+  process.env = {
+    ...old,
+    GITHUB_REPOSITORY: repo,
+    GITHUB_ACTOR: "contributor",
+    GITHUB_EVENT_NAME: "pull_request",
+    GITHUB_EVENT_PATH: event,
+    GITHUB_STEP_SUMMARY: join(root, "summary"),
+    GITHUB_OUTPUT: join(root, "outputs"),
+    INPUT_TOKEN: "test",
+    INPUT_ARTIFACT: "true",
+    INPUT_COVERAGE: "test/coverage.json",
+  };
+  t.after(() => {
+    process.env = old;
+  });
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ number: 3 }),
+  );
+  await import("../dist/index.js");
+  assert.match(readFileSync(join(root, "summary"), "utf8"), /View report/);
+  assert.match(
+    readFileSync(join(root, "outputs"), "utf8"),
+    /artifact-url=https:\/\/example.org\/pull\/4\/artifacts\/3/,
+  );
+  const post = (token = "test") =>
+    publish(pr, "Test", "body", true, false, token);
+  await assert.rejects(post(""), /token/);
+  fetch.mock.mockImplementation(async () => Response.json({}));
+  await assert.rejects(post(), /artifact number/);
+  fetch.mock.mockImplementation(async () => new Response("", { status: 403 }));
+  await assert.rejects(post(), /403/);
+});
+test("stop after 100 full pages without posting a duplicate comment", async (t) => {
+  const repo = "example/sample";
+  const previous = process.env;
+  process.env = {
+    ...previous,
+    GITHUB_REPOSITORY: repo,
+    GITHUB_ACTOR: "contributor",
+  };
+  t.after(() => {
+    process.env = previous;
+  });
+  const pr = { number: 1, head: { repo: { full_name: repo } } };
+  const page = Array(100).fill({ user: { login: "other" } });
+  const calls = t.mock.method(globalThis, "fetch", async (url, { method }) => {
+    assert.equal(method, "GET");
+    return { ok: true, json: async () => page };
+  });
+  await assert.rejects(
+    publish(pr, "Coverage", "x", false, true, "token"),
+    /Too many comments/,
+  );
+  assert.equal(calls.mock.callCount(), 100);
+});

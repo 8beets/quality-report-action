@@ -86,6 +86,86 @@ untrusted Markdown. Do not execute pull request code with a privileged token.
       {"browser": ${{ toJSON(needs.browser.outputs.summary) }}}
 ```
 
+## Comparing pull requests
+
+The action reads files you supply. It never checks out branches or invokes
+project tools. For a PR tested on GitHub's merge commit, fetch at least two
+commits and compare the merge result with its first parent.
+
+```yaml
+- name: Save changed lines
+  run: git -c core.quotePath=false diff --no-color HEAD^1 HEAD -- > changes.diff
+- uses: 8beets/quality-report-action@v1
+  with:
+    coverage: coverage/coverage-summary.json
+    base-coverage: baseline/coverage-summary.json
+    line-coverage: coverage/coverage-final.json
+    diff: changes.diff
+    min-added-lines: '80'
+    fail-on-regression: 'true'
+    regression-metrics: lines,branches
+    regression-tolerance: '0.25'
+    complexity: complexity.json
+    base-complexity: baseline/complexity.json
+    complexity-threshold: '15'
+    max-complexity: '0'
+    blocking: 'true'
+```
+
+This example allows a drop of up to 0.25 percentage points in lines or
+branches. Without a tolerance, the action compares exact covered and total
+counts, so even a decline hidden by two-decimal formatting can fail a check.
+Floors and regression checks count at most once per metric.
+
+Added-line coverage counts only added lines present in the supplied hit data.
+Deletions, context, pure renames and uninstrumented lines are excluded. A line
+with several statements is covered if any was hit. The result is N/A when
+there are no matching executable additions. Ensure your test runner includes
+untested source files and the paths match the diff. Use Git's default
+`b/` path prefix and unquoted paths.
+
+For a monorepo, reuse an Istanbul summary across components. Each directory's
+percentage uses the sum of covered items divided by the sum of total items.
+Keep file keys workspace-relative or use absolute paths rooted at the current
+workspace, including in baseline reports.
+
+```yaml
+- uses: 8beets/quality-report-action@v1
+  with:
+    min-lines: '85'
+    components: |
+      [
+        {"name":"API","coverage":"coverage/coverage-summary.json","coverage-path":"src/api","min-lines":95},
+        {"name":"UI","coverage":"coverage/coverage-summary.json","coverage-path":"src/ui"}
+      ]
+```
+
+## Optional limits and baselines
+
+All limits are inclusive. Supply a limit inside a component to override a
+shared limit. Put limits specific to a tool only on components that have its
+report. Counts and byte budgets must be nonnegative integers.
+
+| Input | Meaning |
+| --- | --- |
+| `coverage-path` | Select a directory in Istanbul summaries and restrict patch coverage to that directory. |
+| `diff`, `line-coverage` | Unified Git diff and Istanbul coverage-final JSON, LCOV with DA records or Kover XML. With LCOV or Kover the main coverage file can supply the hits. |
+| `source-root` | Prefix for Kover package and source file paths, e.g. `src/commonMain/kotlin`. |
+| `min-added-lines` | Minimum percentage on executable additions. Omit for display only. |
+| `regression-metrics`, `regression-tolerance` | Comma-separated subset of lines, functions, branches and statements, and allowed loss in percentage points. Default to all and zero when regression checks are on. |
+| `min-health` | Minimum score in the producer's scale. No rescaling. |
+| `max-bundle-bytes`, `max-bundle-growth` | Absolute size and allowed increase in bytes. Growth requires a base bundle. Supply comparable measurements, for example both gzipped. |
+| `base-complexity`, `max-complexity` | When a baseline is present, gate only newly over-limit functions. Otherwise gate all over-limit functions. The default allowance is zero. |
+| `base-detekt`, `max-detekt` | Show change in findings and gate the current total. Accepts Checkstyle XML or SARIF. |
+| `max-architecture`, `max-knip`, `max-konsist` | Allowed architecture violations, Knip files plus issue groups, or test failures plus errors. Each defaults to zero. |
+| `max-flaky` | Optional Playwright flaky-test allowance. Unexpected failures and global errors always count. |
+| `detail-limit` | Maximum missed lines or complex functions displayed per check, from 0 to 100. Defaults to 30. All findings count toward limits. |
+
+Complexity comparisons use the same threshold for both revisions. Kimün
+functions match by file and name. Oxlint matches by file and diagnostic
+prefix before the complexity score. Use the same tool and relative paths on
+both sides. Line shifts are ignored and each previous match is consumed once.
+
 ## Inputs
 
 Supply paths relative to the workspace, up to 32 MiB each. Use individual
@@ -103,9 +183,9 @@ Provide baseline files yourself, for example from a previous workflow artifact.
 | `complexity-threshold` | Maximum allowed complexity, default 15. |
 | `architecture` | Dependency Cruiser JSON with `summary.violations` or `violations`. |
 | `knip` | Knip JSON with `files` and `issues` arrays. |
-| `playwright` | Playwright JSON with stats and optional global errors. Flaky tests are informational. |
-| `bundle`, `base-bundle` | JSON with numeric `bytes`. Bundle size and health deltas are informational. |
-| `detekt`, `konsist` | Detekt Checkstyle XML and Konsist JUnit XML with suite failure and error counts. |
+| `playwright` | Playwright JSON with stats and optional global errors. Flaky tests are informational by default. |
+| `bundle`, `base-bundle` | JSON with numeric `bytes`. Bundle size and health are advisory unless configured. |
+| `detekt`, `konsist` | Detekt Checkstyle XML or SARIF and Konsist JUnit XML with suite failure and error counts. |
 | `blocking` | Set true to fail after reporting threshold violations, lint findings or test failures. Advisory by default. Missing required data or API failures fail the step. |
 | `title` | Report name and sticky comment identifier, default Code Quality. Use distinct titles for different jobs. |
 | `artifact`, `comment` | Independently opt into PR publishing. Both default to false. |

@@ -35,10 +35,21 @@ function render(markdown: string, values: Record<string, string>) {
   if (Buffer.byteLength(text) > 60000) throw Error("Report exceeds 60 KB");
   return text;
 }
-async function run() {
-  const title = label(input("title") || "Code Quality");
-  if (title === "." || title === "..") throw Error("Invalid title");
+function evaluate() {
   const thresholds = [
+    "regression-metrics",
+    "min-added-lines",
+    "regression-tolerance",
+    "min-health",
+    "max-bundle-bytes",
+    "max-bundle-growth",
+    "max-flaky",
+    "max-architecture",
+    "max-knip",
+    "max-complexity",
+    "max-detekt",
+    "max-konsist",
+    "detail-limit",
     "min-lines",
     "min-functions",
     "min-branches",
@@ -46,6 +57,12 @@ async function run() {
     "complexity-threshold",
   ];
   const paths = [
+    "coverage-path",
+    "diff",
+    "line-coverage",
+    "source-root",
+    "base-complexity",
+    "base-detekt",
     "coverage",
     "base-coverage",
     "complexity",
@@ -78,7 +95,7 @@ async function run() {
       flag("fail-on-regression"))
   )
     throw Error("Markdown mode cannot evaluate report inputs");
-  const { body, violations } = markdown
+  return markdown
     ? {
         body: render(markdown, JSON.parse(input("values") || "{}")),
         violations: 0,
@@ -88,6 +105,11 @@ async function run() {
         read,
         flag("fail-on-regression"),
       );
+}
+async function run() {
+  const title = label(input("title") || "Code Quality");
+  if (title === "." || title === "..") throw Error("Invalid title");
+  const { body, violations } = evaluate();
   output("passed", String(!violations));
   output("violations", String(violations));
   const summary = (text: string) =>

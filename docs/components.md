@@ -4,7 +4,7 @@
 
 ### API
 
-| Metric | Current | Base | Change | Minimum |
+| Metric | Current | Base | Change | Limit |
 | --- | ---: | ---: | ---: | ---: |
 | lines | 91% | — | — | — |
 | functions | 80% | — | — | — |
@@ -13,7 +13,7 @@
 
 ### Client
 
-| Metric | Current | Base | Change | Minimum |
+| Metric | Current | Base | Change | Limit |
 | --- | ---: | ---: | ---: | ---: |
 | lines | 90% | — | — | 90% |
 | functions | 90% | — | — | — |

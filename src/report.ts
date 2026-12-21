@@ -1,276 +1,106 @@
-export type Options = Record<string, string | number>;
-type Read = (path: string) => string;
-const metrics = ["lines", "functions", "branches", "statements"];
-export function label(value: unknown) {
+import {
+  Component,
+  type Check,
+  type Options,
+  number,
+  label,
+  delta,
+} from "./metrics.js";
+import { coverageChecks } from "./coverage.js";
+import { findings } from "./findings.js";
+export { label, type Options } from "./metrics.js";
+
+function measurements(c: Component) {
+  const checks: Check[] = [];
+  for (const [key, field, unit, threshold] of [
+    ["health", "score", "", "min-health"],
+    ["bundle", "bytes", " B", "max-bundle-bytes"],
+  ]) {
+    const floor = key === "health";
+    const base = "base-" + key;
+    if (!c.options[key] && !c.options[base]) continue;
+    const value = number(c.json(key)[field]);
+    const old = c.options[base] ? number(c.json(base)[field]) : undefined;
+    const limit = c.limit(threshold);
+
+    checks.push({
+      metric: key,
+      value: value + unit,
+      failed: limit !== undefined && (floor ? value < limit : value > limit),
+      base: old === undefined ? undefined : old + unit,
+      delta: old === undefined ? undefined : delta(value, old, unit),
+      limit:
+        limit === undefined ? undefined : (floor ? "≥ " : "≤ ") + limit + unit,
+    });
+    if (!floor && c.options["max-bundle-growth"] !== undefined)
+      checks.push(bundleGrowth(c, value, old));
+  }
+  return checks;
+}
+function bundleGrowth(c: Component, value: number, old?: number): Check {
+  if (old === undefined) throw Error("Missing baseline for bundle growth");
+  const max = c.limit("max-bundle-growth")!;
+  const growth = value - old;
+  return {
+    metric: "Bundle growth",
+    value: growth + " B",
+    failed: growth > max,
+    limit: "≤ " + max + " B",
+  };
+}
+function row(check: Check) {
+  const { metric, value, failed, base = "—", delta = "—", limit = "—" } = check;
   return (
-    String(value)
-      .replace(/[^\p{L}\p{N} ./_-]/gu, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 120) || "Unnamed"
+    "| " +
+    [(failed ? "❌ " : "") + metric, value, base, delta, limit].join(" | ") +
+    " |"
   );
 }
-function number(v: unknown, max = Number.MAX_SAFE_INTEGER) {
-  if (typeof v === "string" && /^\d+(?:\.\d+)?$/.test(v)) v = Number(v);
-  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > max)
-    throw Error("Invalid numeric value in input or report");
-  return v;
-}
-function list(v: unknown): unknown[] {
-  if (!Array.isArray(v)) throw Error("Expected an array in report");
-  return v;
-}
-const signed = (n: number) => (n > 0 ? "+" : "") + n;
-function attrs(tag: string) {
-  return Object.fromEntries(
-    [...tag.matchAll(/([\w-]+)\s*=\s*["']([^"']*)["']/g)].map((m) => [
-      m[1],
-      m[2],
-    ]),
-  );
-}
-function xmlBody(xml: string, root: string) {
-  const clean = xml.replace(/<!--[\s\S]*?-->/g, "").trim();
-  if (
-    !new RegExp("<" + root + "(?:\\s[^>]*)?>[\\s\\S]*</" + root + ">$").test(
-      clean,
-    )
-  )
-    throw Error("Expected " + root + " XML");
-  return clean;
-}
-function coverage(raw: string) {
-  const result: Record<string, number> = {};
-  if (/^SF:/m.test(raw)) {
-    const totals = new Map<string, number>();
-    for (const [, key, value] of raw.matchAll(
-      /^(LF|LH|FNF|FNH|BRF|BRH):(\d+)\r?$/gm,
-    ))
-      totals.set(key, (totals.get(key) ?? 0) + number(value));
-    for (const [metric, found, hit] of [
-      ["lines", "LF", "LH"],
-      ["functions", "FNF", "FNH"],
-      ["branches", "BRF", "BRH"],
-    ]) {
-      if (totals.has(found))
-        result[metric] = percent(
-          number(totals.get(hit)),
-          number(totals.get(found)),
-        );
-    }
-  } else if (raw.trimStart().startsWith("<")) {
-    const xml = xmlBody(raw, "report");
-    const tail = xml.slice(
-      Math.max(
-        xml.lastIndexOf("</package>"),
-        xml.lastIndexOf("</group>"),
-        xml.lastIndexOf("</class>"),
-        0,
-      ),
+function component(c: Component, regression: boolean) {
+  const checks = [
+    ...coverageChecks(c, regression),
+    ...measurements(c),
+    ...findings(c),
+  ];
+  if (!checks.length) throw Error("No reports configured");
+  const rows = [
+    "### " + label(c.options.name ?? "Project"),
+    "",
+    "| Metric | Current | Base | Change | Limit |",
+    "| --- | ---: | ---: | ---: | ---: |",
+    ...checks.map(row),
+  ];
+  const max = c.limit("detail-limit", 100) ?? 30;
+  for (const check of checks) {
+    const details = check.details;
+    if (!details?.length || !max) continue;
+    rows.push(
+      "",
+      "**" + check.metric + "**",
+      "",
+      ...details.slice(0, max).map((d) => "- " + d),
     );
-    for (const [tag] of tail.matchAll(/<counter\s[^>]*>/g)) {
-      const { type, covered, missed } = attrs(tag);
-      const key = new Map([
-        ["LINE", "lines"],
-        ["METHOD", "functions"],
-        ["BRANCH", "branches"],
-      ]).get(type);
-      if (key)
-        result[key] = percent(
-          number(covered),
-          number(covered) + number(missed),
-        );
-    }
-  } else {
-    const data = JSON.parse(raw).total;
-    for (const key of metrics) {
-      const m = data?.[key];
-      if (m) result[key] = percent(number(m.covered), number(m.total));
-    }
+    if (details.length > max)
+      rows.push("- " + (details.length - max) + " more");
   }
-  if (!Object.keys(result).length) throw Error("Missing coverage totals");
-  return result;
+  return { rows, violations: checks.filter((x) => x.failed).length };
 }
-function percent(covered: number, total: number) {
-  if (covered > total) throw Error("Coverage exceeds total");
-  return total ? Math.floor((covered * 10000) / total) / 100 : 100;
-}
-function complexity(raw: string, limit: number) {
-  const data = JSON.parse(raw);
-  const warnings: string[] = [];
-  if (Array.isArray(data)) {
-    for (const file of data) {
-      if (!Array.isArray(file.functions))
-        throw Error("Expected cycom functions");
-      for (const fn of file.functions) {
-        const value = number(fn.complexity);
-        if (value > limit)
-          warnings.push(
-            label(file.path) + " / " + label(fn.name) + " (" + value + ")",
-          );
-      }
-    }
-  } else {
-    if (!Array.isArray(data.diagnostics))
-      throw Error("Expected Oxlint diagnostics");
-    for (const d of data.diagnostics) {
-      if (!/\bcomplexity\b/i.test(d.code)) continue;
-      const match = String(d.message).match(
-        /complexity(?: of| is|:)?\s*([0-9]+)/i,
-      );
-      if (!match || Number(match[1]) > limit)
-        warnings.push(label(d.filename) + " — " + label(d.message));
-    }
-  }
-  return warnings;
-}
-function junit(raw: string) {
-  const root = /<testsuites\b/.test(raw) ? "testsuites" : "testsuite";
-  const xml = xmlBody(raw, root);
-  const suites = xml.match(/<testsuite\s[^>]*>/g) ?? [];
-  if (!suites.length) throw Error("Missing JUnit test suites");
-  return suites.reduce((sum, tag) => {
-    const a = attrs(tag);
-    return sum + number(a.failures) + number(a.errors ?? 0);
-  }, 0);
-}
-export function report(groups: Options[], read: Read, regression = false) {
+export function report(
+  groups: Options[],
+  read: (path: string) => string,
+  regression = false,
+) {
   if (!Array.isArray(groups) || !groups.length || groups.length > 40)
     throw Error("Expected 1 to 40 report components");
   let violations = 0;
   const rows: string[] = [];
-  for (const o of groups) {
-    const load = (key: string) => {
-      if (typeof o[key] !== "string" || !o[key])
-        throw Error("Missing report for " + key);
-      return read(o[key]);
-    };
-    const json = (key: string) => JSON.parse(load(key));
-    const start = rows.length;
-    rows.push(
-      "### " + label(o.name ?? "Project"),
-      "",
-      "| Metric | Current | Base | Change | Minimum |",
-      "| --- | ---: | ---: | ---: | ---: |",
-    );
-    function row(
-      metric: string,
-      value: string,
-      failed = false,
-      base = "—",
-      delta = "—",
-      min = "—",
-    ) {
-      if (failed) violations++;
-      rows.push(
-        "| " +
-          (failed ? "❌ " : "") +
-          metric +
-          " | " +
-          value +
-          " | " +
-          base +
-          " | " +
-          delta +
-          " | " +
-          min +
-          " |",
-      );
-    }
-    const current = o.coverage ? coverage(load("coverage")) : {};
-    const base = o["base-coverage"] ? coverage(load("base-coverage")) : {};
-    for (const key of metrics) {
-      const v = current[key],
-        b = base[key],
-        input = o["min-" + key];
-      if (v === undefined && b === undefined && input === undefined) continue;
-      if (v === undefined || (o["base-coverage"] && b === undefined))
-        throw Error("Incomplete coverage for " + key);
-      const min = input === undefined ? undefined : number(input, 100);
-      row(
-        key,
-        v + "%",
-        v < (min ?? 0) || (regression && b !== undefined && v < b),
-        b === undefined ? "—" : b + "%",
-        b === undefined ? "—" : signed(Math.round((v - b) * 100) / 100) + " pp",
-        min === undefined ? "—" : min + "%",
-      );
-    }
-    for (const [key, field, unit] of [
-      ["health", "score", ""],
-      ["bundle", "bytes", " B"],
-    ]) {
-      if (!o[key] && !o["base-" + key]) continue;
-      const value = number(json(key)[field]);
-      const old = o["base-" + key]
-        ? number(json("base-" + key)[field])
-        : undefined;
-      row(
-        key,
-        value + unit,
-        false,
-        old === undefined ? "—" : old + unit,
-        old === undefined
-          ? "—"
-          : signed(Math.round((value - old) * 100) / 100) + unit,
-      );
-    }
-    function findings(metric: string, count: number) {
-      row(metric, String(count), count > 0);
-    }
-    if (o.architecture) {
-      const d = json("architecture");
-      findings(
-        "Architecture violations",
-        list(d.summary?.violations ?? d.violations).length,
-      );
-    }
-    if (o.knip) {
-      const d = json("knip");
-      findings(
-        "Knip files and issue groups",
-        list(d.files).length + list(d.issues).length,
-      );
-    }
-    if (o.playwright) {
-      const s = json("playwright").stats;
-      const failed = number(s.unexpected);
-      const errors = list(json("playwright").errors ?? []).length;
-      row(
-        "Playwright",
-        number(s.expected) +
-          " passed, " +
-          failed +
-          " failed, " +
-          number(s.flaky) +
-          " flaky, " +
-          number(s.skipped) +
-          " skipped, " +
-          errors +
-          " errors",
-        failed + errors > 0,
-      );
-    }
-    if (o.detekt)
-      findings(
-        "Detekt findings",
-        (xmlBody(load("detekt"), "checkstyle").match(/<error\b/g) ?? []).length,
-      );
-    if (o.konsist) findings("Konsist failures", junit(load("konsist")));
-    if (o.complexity) {
-      const limit = number(o["complexity-threshold"] ?? 15);
-      const warnings = complexity(load("complexity"), limit);
-      findings("Complexity over " + limit, warnings.length);
-      if (warnings.length)
-        rows.push("", ...warnings.slice(0, 30).map((s) => "- " + s));
-    }
-    if (rows.length === start + 4) throw Error("No reports configured");
-    rows.push("");
+  for (const options of groups) {
+    const result = component(new Component(options, read), regression);
+    violations += result.violations;
+    rows.push(...result.rows, "");
   }
   const body = [
-    violations
-      ? "❌ Failed checks · " + violations
-      : "✅ All checks passed",
+    violations ? "❌ Failed checks · " + violations : "✅ All checks passed",
     "",
     ...rows,
   ].join("\n");
