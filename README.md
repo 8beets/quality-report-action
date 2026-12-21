@@ -12,7 +12,7 @@ runtime dependencies. No test reruns, telemetry or external reporting service.
 After your test command writes an Istanbul JSON summary, add this step.
 
 ```yaml
-- uses: 8beets/quality-report-action@main
+- uses: 8beets/quality-report-action@v1
   with:
     coverage: coverage/coverage-summary.json
     min-lines: '90'
@@ -23,6 +23,28 @@ After your test command writes an Istanbul JSON summary, add this step.
 
 Pin the action to a reviewed commit SHA for production. A summary requires no
 write permissions. A self-hosted runner must support Node 24 actions.
+
+The [Marketplace listing](https://github.com/marketplace/actions/code-quality-report)
+tracks published releases. Use `@v1` for compatible updates or `@v1.0.0` for
+a specific release.
+
+## Sample reports
+
+### Comparing coverage with a baseline
+
+Set `base-coverage` to a second coverage file. This example enforces a 90%
+line minimum. Function coverage fell by 10 percentage points, which is
+informational unless you enable `fail-on-regression`.
+
+[![Coverage comparison showing line coverage rising from 90% to 91%](docs/coverage.png)](docs/coverage.md)
+
+### Checking multiple components
+
+In this [example report](docs/components.md), API branch coverage falls five
+percentage points short of its minimum. The client meets its line minimum.
+Both results appear even when one check fails.
+
+![API and client coverage tables with a failed API branch threshold](docs/components.png)
 
 ## Pull requests
 
@@ -37,7 +59,7 @@ permissions:
   pull-requests: write
 steps:
   # Produce or download the reports into the workspace first.
-  - uses: 8beets/quality-report-action@main
+  - uses: 8beets/quality-report-action@v1
     with:
       title: Code Quality
       artifact: 'true'
@@ -56,7 +78,7 @@ placeholders once. Markdown is published verbatim, so never include secrets or
 untrusted Markdown. Do not execute pull request code with a privileged token.
 
 ```yaml
-- uses: 8beets/quality-report-action@main
+- uses: 8beets/quality-report-action@v1
   with:
     artifact: 'true'
     markdown: ${{ needs.analysis.outputs.report }}
@@ -99,5 +121,26 @@ the standard summary tags of the listed tools. It does not validate XML schemas.
 Run `npm ci`, `npm run lint` and `npm test` with Node 24 or newer. Commit
 regenerated `dist` alongside TypeScript changes. CI verifies the compiled output,
 audits dependencies, runs zizmor and exercises the action.
+
+Run `npm run coverage` and `npm run complexity` to reproduce the advisory
+report from CI. Coverage measures the JavaScript shipped in `dist`. Oxlint
+measures the TypeScript in `src`. The pull request publisher uses a pinned
+release in a separate job with no checkout.
+
+## Releasing
+
+On the [Checks workflow](https://github.com/8beets/quality-report-action/actions/workflows/ci.yml),
+select **Run workflow**, choose **main** and enter a stable version such as
+`v1.1.0`. Leave the version empty to run checks alone.
+
+Once verification and zizmor pass, the release job checks that the tested
+commit is still the tip of main, creates a GitHub release with generated
+notes and advances the corresponding major tag. A new major version gets
+a new tag. If publishing succeeded but the tag update failed, rerun the job
+on the same commit with the same version. Existing releases on other commits
+and downgrades are rejected.
+
+Marketplace publication remains a separate step. Edit the new release on
+GitHub and confirm the Marketplace option before saving.
 
 MIT © 8beets

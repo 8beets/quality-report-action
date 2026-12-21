@@ -269,7 +269,7 @@ export function report(groups: Options[], read: Read, regression = false) {
   }
   const body = [
     violations
-      ? "❌ " + violations + " failing checks"
+      ? "❌ Failed checks · " + violations
       : "✅ All checks passed",
     "",
     ...rows,

@@ -19,6 +19,7 @@ test("thresholds and base comparisons count each failed metric once", () => {
     true,
   );
   assert.equal(r.violations, 1);
+  assert.match(r.body, /Failed checks · 1/);
   assert.match(r.body, /-10 pp/);
   assert.match(r.body, /\+25 pp/);
 });
