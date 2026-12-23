@@ -1,12 +1,11 @@
 name: Collect Kimün reports
-description: Add optional Kimün report paths to component JSON on Linux
+description: Install Kimün and add its optional report paths to component JSON on Linux
 inputs:
   components:
     description: Array of quality components with a source directory in each source field
     required: true
   binary:
-    description: Absolute path of the installed Kimün executable
-    required: true
+    description: Absolute path of a Kimün executable to use instead of installing the pinned release
   base:
     description: Optional base checkout
 outputs:
@@ -16,10 +15,14 @@ outputs:
 runs:
   using: composite
   steps:
+    - id: install
+      if: inputs.binary == ''
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/install.sh"
     - id: scan
       shell: bash
       env:
         COMPONENTS: ${{ inputs.components }}
-        KM: ${{ inputs.binary }}
+        KM: ${{ inputs.binary || steps.install.outputs.binary }}
         BASE: ${{ inputs.base }}
       run: bash "$GITHUB_ACTION_PATH/scan.sh"

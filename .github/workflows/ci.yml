@@ -37,6 +37,16 @@ jobs:
       - name: Compare shipped JavaScript with the merge base
         if: github.event_name == 'pull_request'
         run: git -c core.quotePath=false diff --no-color HEAD^1 HEAD -- dist/ > changes.diff
+      - name: Install and run Kimün
+        id: kimun
+        uses: $/kimun
+        with:
+          components: '[{"name":"Action","source":"src"}]'
+      - name: Check the Kimün reports
+        env:
+          COMPONENTS: ${{ steps.kimun.outputs.components }}
+        run: |
+          jq -e '.[0] | .health and .complexity and (.unavailable | not)' <<< "$COMPONENTS"
       - name: Report coverage and complexity
         uses: $/
         with:
