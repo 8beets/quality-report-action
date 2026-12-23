@@ -1,0 +1,29 @@
+name: Collect npm library reports
+description: Turn the Vitest coverage, limits and package size of an npm library into component JSON
+inputs:
+  name:
+    description: Display name of the component
+    required: true
+  source:
+    description: Source directory
+    default: src
+  min-added-lines:
+    description: Minimum percentage of executable added lines covered, when there is a base
+    default: "80"
+  base:
+    description: Optional checkout of the merge commit's first parent, with its dependencies and coverage in place
+outputs:
+  components:
+    description: Components for the quality report action
+    value: ${{ steps.collect.outputs.components }}
+runs:
+  using: composite
+  steps:
+    - id: collect
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        SOURCE: ${{ inputs.source }}
+        MIN_ADDED_LINES: ${{ inputs.min-added-lines }}
+        BASE: ${{ inputs.base }}
+      run: node "$GITHUB_ACTION_PATH/collect.mjs"

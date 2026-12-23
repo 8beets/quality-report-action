@@ -246,3 +246,26 @@ and Java 21 or earlier, preferring the `JAVA_HOME_21_X64` of GitHub's runners. E
 `source` can name several directories separated by commas. Pass a Detekt configuration
 file as `config` to change its defaults. Both revisions use the workspace's file. To run
 both helpers, pass the `components` output of one to the other.
+
+The optional `npm` sub-action builds the `components` JSON of an npm library tested with
+Vitest. It reads `coverage/coverage-summary.json`, takes the minimums from the coverage
+thresholds in `vitest.config.ts` and measures the package with `npm pack`. Run it after
+the build, with the Node version of the project. Pass a checkout of the merge commit's first
+parent as `base` to add its coverage and package size, and the coverage of added lines from
+`coverage/coverage-final.json`. That checkout needs its own coverage report. This helper runs
+the project's Vitest configuration, so keep it out of jobs with write permissions.
+
+```yaml
+- id: inputs
+  uses: 8beets/quality-report-action/npm@v1
+  with:
+    name: Library
+    base: ${{ github.event_name == 'pull_request' && format('{0}/base', runner.temp) || '' }}
+- id: scans
+  uses: 8beets/quality-report-action/kimun@v1
+  with:
+    components: ${{ steps.inputs.outputs.components }}
+- uses: 8beets/quality-report-action@v1
+  with:
+    components: ${{ steps.scans.outputs.components }}
+```

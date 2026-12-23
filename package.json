@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc",
     "test": "npm run build && node --test",
-    "lint": "oxlint --deny-warnings src scripts test",
+    "lint": "oxlint --deny-warnings src scripts test npm",
     "coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include='dist/*.js' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info",
     "complexity": "oxlint -A all -W complexity -f json src > complexity.json"
   },
