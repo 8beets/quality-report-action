@@ -233,9 +233,10 @@ job for evaluation and a separate job without checkout for publishing. Set
 `advisory-findings: true` to show static analysis and test warnings while enforcing
 coverage, health and bundle thresholds. Leave it off to enforce all configured checks.
 
-The optional `kimun` sub-action runs an already installed Kimün binary on Linux
-with Bash, jq and timeout. Pass its absolute path as `binary`, an optional base
-checkout as `base`, and a `components` JSON array such as
+The optional `kimun` sub-action installs a pinned, checksum-verified Kimün release
+on Linux x86_64 and runs it with Bash, curl, jq and timeout. To use another build,
+pass its absolute path as `binary`. Pass an optional base checkout as `base`, and a
+`components` JSON array such as
 `[{"name":"Library","source":"src","coverage":"coverage/coverage-summary.json"}]`.
-Pass its `components` output to the report step in the same job. Failed scans
-are shown as unavailable. Use this helper only for advisory scans.
+Pass its `components` output to the report step in the same job. Failed
+installations and scans are shown as unavailable. Use this helper only for advisory scans.
