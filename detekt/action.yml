@@ -1,0 +1,24 @@
+name: Collect Detekt reports
+description: Install Detekt and add its optional report paths to component JSON on Linux
+inputs:
+  components:
+    description: Array of quality components with a Kotlin source directory, or several separated by commas, in each source field
+    required: true
+  config:
+    description: Optional Detekt configuration file, on top of its defaults
+  base:
+    description: Optional base checkout
+outputs:
+  components:
+    description: Components for the quality report action
+    value: ${{ steps.scan.outputs.components }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        COMPONENTS: ${{ inputs.components }}
+        CONFIG: ${{ inputs.config }}
+        BASE: ${{ inputs.base }}
+      run: bash "$GITHUB_ACTION_PATH/scan.sh"

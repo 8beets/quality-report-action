@@ -1,0 +1,4 @@
+# CI scans the example with this file, and expects one finding: 3600.
+style:
+  MagicNumber:
+    ignoreNumbers: ['60']
