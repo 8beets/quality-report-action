@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Scans are advisory, so a failed installation only leaves them unavailable.
-version=0.53.0
-checksum=012fdc512fcdbda484771b9ffcdbe8bc4b7597871f7f41ee9e1f51207cc1c155
+version=0.54.0
+checksum=b36c5801904716563af712776979006d3f1ea238cad4df7f0abd620203101823
 
 install() {
   [[ "$(uname -sm)" == "Linux x86_64" ]] || { echo "Kimün is only installed on Linux x86_64. Set binary elsewhere." >&2; return 1; }
