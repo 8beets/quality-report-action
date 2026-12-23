@@ -240,3 +240,9 @@ pass its absolute path as `binary`. Pass an optional base checkout as `base`, an
 `[{"name":"Library","source":"src","coverage":"coverage/coverage-summary.json"}]`.
 Pass its `components` output to the report step in the same job. Failed
 installations and scans are shown as unavailable. Use this helper only for advisory scans.
+
+The optional `detekt` sub-action does the same for Kotlin with a pinned Detekt release
+and Java 21 or earlier, preferring the `JAVA_HOME_21_X64` of GitHub's runners. Each
+`source` can name several directories separated by commas. Pass a Detekt configuration
+file as `config` to change its defaults. Both revisions use the workspace's file. To run
+both helpers, pass the `components` output of one to the other.

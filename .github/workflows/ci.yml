@@ -42,11 +42,21 @@ jobs:
         uses: $/kimun
         with:
           components: '[{"name":"Action","source":"src"}]'
-      - name: Check the Kimün reports
+      - name: Install and run Detekt
+        id: detekt
+        uses: $/detekt
+        with:
+          components: '[{"name":"Kotlin","source":"detekt/example"}]'
+          config: detekt/example/detekt.yml
+          base: .
+      - name: Check the Kimün and Detekt reports
         env:
-          COMPONENTS: ${{ steps.kimun.outputs.components }}
+          KIMUN: ${{ steps.kimun.outputs.components }}
+          DETEKT: ${{ steps.detekt.outputs.components }}
         run: |
-          jq -e '.[0] | .health and .complexity and (.unavailable | not)' <<< "$COMPONENTS"
+          jq -e '.[0] | .health and .complexity and (.unavailable | not)' <<< "$KIMUN"
+          jq -e '.[0] | .detekt and ."base-detekt" and (.unavailable | not)' <<< "$DETEKT"
+          jq -e '[.runs[].results[].ruleId] == ["detekt.style.MagicNumber"]' "$(jq -r '.[0].detekt' <<< "$DETEKT")"
       - name: Report coverage and complexity
         uses: $/
         with:
