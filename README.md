@@ -209,16 +209,14 @@ release in a separate job with no checkout.
 
 ## Releasing
 
-On the [Checks workflow](https://github.com/8beets/quality-report-action/actions/workflows/ci.yml),
-select **Run workflow**, choose **main** and enter a stable version such as
-`v1.1.0`. Leave the version empty to run checks alone.
+Merging to `main` releases automatically with [release-action](https://github.com/8beets/release-action),
+once verification and zizmor pass. The version comes from the
+[Conventional Commits](https://www.conventionalcommits.org/) since the last release: `fix` and
+`perf` release a patch, `feat` a minor version, and `!` or a `BREAKING CHANGE:` footer a major
+one. Other types release nothing. A check requires the same format for pull request titles.
 
-Once verification and zizmor pass, the release job checks that the tested
-commit is still the tip of main, creates a GitHub release with generated
-notes and advances the corresponding major tag. A new major version gets
-a new tag. If publishing succeeded but the tag update failed, rerun the job
-on the same commit with the same version. Existing releases on other commits
-and downgrades are rejected.
+The release job then points the major tag, such as `v1`, at the latest release. If only that
+step failed, rerun the job.
 
 Marketplace publication remains a separate step. Edit the new release on
 GitHub and confirm the Marketplace option before saving.
