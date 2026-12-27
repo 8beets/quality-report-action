@@ -18,3 +18,7 @@ updates:
       default-days: 7
     schedule:
       interval: weekly
+    ignore:
+      # Keep the types on the Node major that action.yml runs on. Raise both together.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
