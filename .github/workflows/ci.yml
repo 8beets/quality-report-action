@@ -20,6 +20,8 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=high --package-lock-only
+        working-directory: dependency-cruiser
       - run: npm run lint
       - run: npm run coverage
       - run: npm run complexity
@@ -43,14 +45,23 @@ jobs:
           components: '[{"name":"Kotlin","source":"detekt/example"}]'
           config: detekt/example/detekt.yml
           base: .
-      - name: Check the Kimün and Detekt reports
+      - name: Install and run Dependency Cruiser
+        id: cruiser
+        uses: $/dependency-cruiser
+        with:
+          components: '[{"name":"Action","source":"src"},{"name":"Example","source":"dependency-cruiser/example"}]'
+      - name: Check the Kimün, Detekt and Dependency Cruiser reports
         env:
           KIMUN: ${{ steps.kimun.outputs.components }}
           DETEKT: ${{ steps.detekt.outputs.components }}
+          CRUISER: ${{ steps.cruiser.outputs.components }}
         run: |
           jq -e '.[0] | .health and .complexity and (.unavailable | not)' <<< "$KIMUN"
           jq -e '.[0] | .detekt and ."base-detekt" and (.unavailable | not)' <<< "$DETEKT"
           jq -e '[.runs[].results[].ruleId] == ["detekt.style.MagicNumber"]' "$(jq -r '.[0].detekt' <<< "$DETEKT")"
+          jq -e 'all(.architecture and (.unavailable | not))' <<< "$CRUISER"
+          jq -e '.summary.violations == []' "$(jq -r '.[0].architecture' <<< "$CRUISER")"
+          jq -e '[.summary.violations[].rule.name] == ["no-circular"]' "$(jq -r '.[1].architecture' <<< "$CRUISER")"
       - name: Report coverage and complexity
         uses: $/
         with:

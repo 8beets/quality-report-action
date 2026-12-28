@@ -1,0 +1,21 @@
+name: Collect Dependency Cruiser reports
+description: Install Dependency Cruiser and add its optional report paths to component JSON
+inputs:
+  components:
+    description: Array of quality components with a source directory in each source field
+    required: true
+  config:
+    description: Dependency Cruiser configuration file. Defaults to the .dependency-cruiser file of the project, or else to a check for circular dependencies
+outputs:
+  components:
+    description: Components for the quality report action
+    value: ${{ steps.scan.outputs.components }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        COMPONENTS: ${{ inputs.components }}
+        CONFIG: ${{ inputs.config }}
+      run: bash "$GITHUB_ACTION_PATH/scan.sh"

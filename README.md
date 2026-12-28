@@ -247,6 +247,25 @@ and Java 21 or earlier, preferring the `JAVA_HOME_21_X64` of GitHub's runners. E
 file as `config` to change its defaults. Both revisions use the workspace's file. To run
 both helpers, pass the `components` output of one to the other.
 
+The optional `dependency-cruiser` sub-action checks the imports of JavaScript and TypeScript
+with [Dependency Cruiser](https://www.npmjs.com/package/dependency-cruiser), and adds its
+report to each component as `architecture`. It uses the copy in the project's `node_modules`,
+or else installs a pinned one. The rules come from `config`, or from the project's
+`.dependency-cruiser` file, such as `.dependency-cruiser.js`. Without either, it reports circular
+dependencies. Run it after installing the project's dependencies, on Node 22, 24 or 26. It needs
+Bash, npm, jq and timeout. A failed installation or scan is shown as unavailable. A configuration
+file can run the project's code, so keep this helper out of jobs with write permissions.
+
+```yaml
+- id: imports
+  uses: 8beets/quality-report-action/dependency-cruiser@v1
+  with:
+    components: '[{"name":"Library","source":"src","coverage":"coverage/coverage-summary.json"}]'
+- uses: 8beets/quality-report-action@v1
+  with:
+    components: ${{ steps.imports.outputs.components }}
+```
+
 The optional `npm` sub-action builds the `components` JSON of an npm library tested with
 Vitest. It reads `coverage/coverage-summary.json`, takes the minimums from the coverage
 thresholds in `vitest.config.ts` and measures the package with `npm pack`. Run it after
