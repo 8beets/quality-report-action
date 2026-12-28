@@ -252,7 +252,7 @@ with [Dependency Cruiser](https://www.npmjs.com/package/dependency-cruiser), and
 report to each component as `architecture`. It uses the copy in the project's `node_modules`,
 or else installs a pinned one. The rules come from `config`, or from the project's
 `.dependency-cruiser` file, such as `.dependency-cruiser.js`. Without either, it reports circular
-dependencies. Run it after installing the project's dependencies, on Node 22 or 24. It needs
+dependencies. Run it after installing the project's dependencies, on Node 22, 24 or 26. It needs
 Bash, npm, jq and timeout. A failed installation or scan is shown as unavailable. A configuration
 file can run the project's code, so keep this helper out of jobs with write permissions.
 
