@@ -10,7 +10,7 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: npm
-    directory: /
+    directories: [/, /dependency-cruiser]
     commit-message:
       prefix: build
       include: scope

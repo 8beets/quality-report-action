@@ -132,18 +132,36 @@ function playwright(c) {
         limit: max === undefined ? undefined : "≤ " + max + " flaky",
     };
 }
+function violation(item) {
+    if (typeof item === "string")
+        return label(item);
+    const { from, to, rule, cycle } = (item ?? {});
+    if (!from || !rule?.name)
+        return label(JSON.stringify(item));
+    // A cycle lists the modules after the first and ends with it. A rule on a single module repeats it.
+    const next = Array.isArray(cycle)
+        ? cycle.map((step) => (typeof step === "string" ? step : step.name))
+        : to && to !== from
+            ? [to]
+            : [];
+    return label(rule.name) + " · " + [from, ...next].map(label).join(" → ");
+}
+function architecture(c) {
+    const d = c.json("architecture");
+    const items = list(d.summary?.violations ?? d.violations);
+    const check = finding(c, "architecture", "Architecture violations", items.length);
+    check.details = items.map(violation);
+    if (Number.isSafeInteger(d.count))
+        check.value += " across " + d.count + " files";
+    else if (Number.isSafeInteger(d.summary?.totalCruised))
+        check.value += " across " + d.summary.totalCruised + " modules";
+    return check;
+}
 export function findings(c) {
     const checks = [];
     const o = c.options;
-    if (o.architecture) {
-        const d = c.json("architecture");
-        const items = list(d.summary?.violations ?? d.violations);
-        const check = finding(c, "architecture", "Architecture violations", items.length);
-        check.details = items.map((v) => label(typeof v === "string" ? v : JSON.stringify(v)));
-        if (Number.isSafeInteger(d.count))
-            check.value += " across " + d.count + " files";
-        checks.push(check);
-    }
+    if (o.architecture)
+        checks.push(architecture(c));
     if (o.knip)
         checks.push(knip(c));
     if (o.playwright)

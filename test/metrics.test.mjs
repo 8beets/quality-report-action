@@ -262,3 +262,25 @@ test("advisory findings retain actionable details and coverage gates", () => {
   ])
     assert.ok(r.body.includes(detail), r.body);
 });
+test("architecture details show the rule and the path of each violation", () => {
+  const rule = (name) => ({ severity: "error", name });
+  const violations = [
+    { type: "cycle", from: "src/a.ts", to: "src/b.ts", rule: rule("no-circular"), cycle: [{ name: "src/b.ts" }, { name: "src/a.ts" }] },
+    { type: "cycle", from: "src/a.ts", to: "src/b.ts", rule: rule("old-cycle"), cycle: ["src/b.ts", "src/a.ts"] },
+    { type: "dependency", from: "src/web.ts", to: "src/db.ts", rule: rule("no-db") },
+    { type: "module", from: "src/c.ts", to: "src/c.ts", rule: rule("no-orphans") },
+    { file: "other" },
+    "plain text",
+  ];
+  const { body } = render({ architecture: { summary: { violations, totalCruised: 12 } } });
+  assert.match(body, /6 across 12 modules/);
+  for (const line of [
+    "no-circular · src/a.ts → src/b.ts → src/a.ts",
+    "old-cycle · src/a.ts → src/b.ts → src/a.ts",
+    "no-db · src/web.ts → src/db.ts",
+    "no-orphans · src/c.ts",
+    "file other",
+    "plain text",
+  ])
+    assert.ok(body.includes(`- ${line}\n`) || body.endsWith(`- ${line}`), line);
+});

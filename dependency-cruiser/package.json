@@ -1,0 +1,9 @@
+{
+  "name": "dependency-cruiser-scan",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "dependency-cruiser": "18.9.1",
+    "typescript": "7.1.2"
+  }
+}
