@@ -113,6 +113,27 @@ test("markdown substitutions are literal and single pass", () => {
   });
   assert.match(result.stdout, /Result \$& \{\{status\}\}/);
 });
+test("markdown headlines count the values that report failures", () => {
+  const publish = (markdown, values, extra) =>
+    run({ MARKDOWN: markdown, VALUES: JSON.stringify(values), ...extra });
+  const passed = "✅ All checks passed\n\n{{mobile}}\n- Chromium · {{chromium}}";
+  const mixed = {
+    mobile: "❌ Failed checks · 3\n\n### App",
+    chromium: "❌ 57 passed · 2 failed",
+    unused: "❌",
+  };
+  assert.match(publish(passed, mixed).stdout, /^## Code Quality\n\n❌ Failed checks · 4\n/);
+  assert.match(
+    publish(passed.replace("✅ All checks passed", "❌ Failed checks · 2"), mixed).stdout,
+    /\n❌ Failed checks · 6\n/,
+  );
+  const fine = { mobile: "✅ All checks passed", chromium: "✅ 59 passed" };
+  assert.match(publish(passed, fine).stdout, /^## Code Quality\n\n✅ All checks passed\n/);
+  assert.equal(publish(passed, fine, { BLOCKING: "true" }).status, 0);
+  assert.equal(publish(passed, mixed, { BLOCKING: "true" }).status, 1);
+  // Markdown without the action's headline is left as written.
+  assert.match(publish("Tests · {{chromium}}", mixed).stdout, /\n\nTests · ❌ 57 passed/);
+});
 test("publish on same-repo PRs only and update only the bot comment", async (t) => {
   const repo = "example/project";
   const pr = {

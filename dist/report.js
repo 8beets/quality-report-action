@@ -85,6 +85,7 @@ function component(c, regression) {
     }
     return { rows, violations: checks.filter((x) => x.failed).length };
 }
+export const headline = (violations) => violations ? "❌ Failed checks · " + violations : "✅ All checks passed";
 export function report(groups, read, regression = false) {
     if (!Array.isArray(groups) || !groups.length || groups.length > 40)
         throw Error("Expected 1 to 40 report components");
@@ -96,7 +97,7 @@ export function report(groups, read, regression = false) {
         rows.push(...result.rows, "");
     }
     const body = [
-        violations ? "❌ Failed checks · " + violations : "✅ All checks passed",
+        headline(violations),
         "",
         ...rows,
     ].join("\n");

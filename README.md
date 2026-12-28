@@ -74,7 +74,9 @@ steps:
 
 For a separate publishing job, pass the Markdown output of a trusted reporting
 job directly. This mode needs no checkout. Values replace matching double-brace
-placeholders once. Markdown is published verbatim, so never include secrets or
+placeholders once. A value that starts with ❌ counts as a failed check, or as many as
+its own `❌ Failed checks · 2` headline says, and updates the headline of the report.
+The rest of the Markdown is published verbatim, so never include secrets or
 untrusted Markdown. Do not execute pull request code with a privileged token.
 
 ```yaml
@@ -190,7 +192,7 @@ Provide baseline files yourself, for example from a previous workflow artifact.
 | `title` | Report name and sticky comment identifier, default Code Quality. Use distinct titles for different jobs. |
 | `artifact`, `comment` | Independently opt into PR publishing. Both default to false. |
 | `token` | Defaults to the workflow token. Sticky comment updates identify the GitHub Actions bot. |
-| `markdown`, `values` | Pre-rendered report and optional JSON replacements. Bypasses metric evaluation. |
+| `markdown`, `values` | Pre-rendered report and optional JSON replacements. Bypasses metric evaluation. Values starting with ❌ count as failed checks. |
 
 The action writes `passed`, `violations` (number of failing checks) and, when
 published, `artifact-url`. The report body is limited to 60 KB. XML support reads
@@ -266,4 +268,29 @@ the project's Vitest configuration, so keep it out of jobs with write permission
 - uses: 8beets/quality-report-action@v1
   with:
     components: ${{ steps.scans.outputs.components }}
+```
+
+The optional `vitest` sub-action does the same for an app made of several source directories.
+Each component takes the coverage minimums that `vitest.config.ts` sets for its directory, such
+as `"src/web/**": { lines: 90 }`. An app with a single component takes the global ones. Run it
+after the coverage, on a checkout with `fetch-depth: 2`. On pull requests it adds the coverage
+of added lines and, with a `base-command`, the coverage of the merge commit's first parent.
+That comes from the cache that pushes to the default branch fill, or from running the command in a temporary
+checkout. Other reports named in a component, such as `knip` and `architecture`, are kept, and
+shown as unavailable if the file is missing. This helper also runs the project's code, so
+keep it out of jobs with write permissions.
+
+```yaml
+- id: inputs
+  uses: 8beets/quality-report-action/vitest@v1
+  with:
+    base-command: npm ci && npm run coverage
+    components: |
+      [
+        {"name":"Web","source":"src/web","knip":"coverage/knip.json"},
+        {"name":"Worker","source":"src/worker"}
+      ]
+- uses: 8beets/quality-report-action@v1
+  with:
+    components: ${{ steps.inputs.outputs.components }}
 ```
