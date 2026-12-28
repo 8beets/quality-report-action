@@ -1,6 +1,6 @@
 import { appendFileSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { resolve, relative, isAbsolute, sep } from "node:path";
-import { report, label } from "./report.js";
+import { report, headline, label } from "./report.js";
 import { publish } from "./publish.js";
 const env = process.env;
 const input = (key) => env["INPUT_" + key.toUpperCase()]?.trim() ?? "";
@@ -25,11 +25,27 @@ function output(key, value) {
     if (env.GITHUB_OUTPUT)
         appendFileSync(env.GITHUB_OUTPUT, key + "=" + value.replace(/[\r\n]/g, "") + "\n");
 }
+// The number of failed checks that a text starts by announcing.
+function failures(text) {
+    const [first] = text.trimStart().split("\n", 1);
+    if (!first.startsWith("❌"))
+        return 0;
+    return Number(/^❌ Failed checks · (\d+)\s*$/.exec(first)?.[1] ?? 1);
+}
 function render(markdown, values) {
-    const text = markdown.replace(/\{\{([a-zA-Z0-9_-]+)\}\}/g, (token, key) => Object.hasOwn(values, key) ? String(values[key]) : token);
-    if (Buffer.byteLength(text) > 60000)
+    let violations = failures(markdown);
+    const text = markdown.replace(/\{\{([a-zA-Z0-9_-]+)\}\}/g, (token, key) => {
+        if (!Object.hasOwn(values, key))
+            return token;
+        const value = String(values[key]);
+        violations += failures(value);
+        return value;
+    });
+    // The earlier job wrote its headline before the values were known.
+    const body = text.replace(/^\s*(?:✅ All checks passed|❌ Failed checks · \d+)(?=\s*(?:\n|$))/, headline(violations));
+    if (Buffer.byteLength(body) > 60000)
         throw Error("Report exceeds 60 KB");
-    return text;
+    return { body, violations };
 }
 function evaluate() {
     const thresholds = [
@@ -87,10 +103,7 @@ function evaluate() {
             flag("fail-on-regression")))
         throw Error("Markdown mode cannot evaluate report inputs");
     return markdown
-        ? {
-            body: render(markdown, JSON.parse(input("values") || "{}")),
-            violations: 0,
-        }
+        ? render(markdown, JSON.parse(input("values") || "{}"))
         : report(groups.map((g) => ({
             ...options(thresholds),
             ...g,

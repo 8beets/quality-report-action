@@ -100,6 +100,8 @@ function component(c: Component, regression: boolean) {
   }
   return { rows, violations: checks.filter((x) => x.failed).length };
 }
+export const headline = (violations: number) =>
+  violations ? "❌ Failed checks · " + violations : "✅ All checks passed";
 export function report(
   groups: Options[],
   read: (path: string) => string,
@@ -115,7 +117,7 @@ export function report(
     rows.push(...result.rows, "");
   }
   const body = [
-    violations ? "❌ Failed checks · " + violations : "✅ All checks passed",
+    headline(violations),
     "",
     ...rows,
   ].join("\n");
